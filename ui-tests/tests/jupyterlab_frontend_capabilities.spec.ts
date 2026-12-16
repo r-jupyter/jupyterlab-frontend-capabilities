@@ -213,4 +213,31 @@ test.describe(`announcing to the ${KERNEL} kernel`, () => {
     await other.close({ runBeforeUnload: true });
     await expect.poll(() => check(page), { timeout: 15000 }).toBe('1');
   });
+
+  test('extensions register through the command, and withdraw', async ({
+    page,
+    tmpPath
+  }) => {
+    test.skip(KERNEL !== 'xr', 'needs a kernel that registers the target');
+
+    await openNotebook(
+      page,
+      tmpPath,
+      'command.ipynb',
+      'cat(hera::frontend_has("test.target", protocol = 2))'
+    );
+    expect(await check(page)).toBe('FALSE');
+
+    await page.evaluate(async () => {
+      const app = (window as any).jupyterapp;
+      (window as any).registration = await app.commands.execute(
+        'frontend-capabilities:register',
+        { name: 'test.target', protocols: [1, 2] }
+      );
+    });
+    await expect.poll(() => check(page)).toBe('TRUE');
+
+    await page.evaluate(() => (window as any).registration.dispose());
+    await expect.poll(() => check(page)).toBe('FALSE');
+  });
 });

@@ -14,6 +14,13 @@ import { CapabilityRegistry } from './registry';
 import { IFrontendCapabilities } from './tokens';
 
 export { IFrontendCapabilities } from './tokens';
+
+/**
+ * The command through which extensions that don't depend on this package
+ * register a capability, with `{ name, protocols }`. It returns the
+ * registration, a disposable.
+ */
+export const REGISTER_COMMAND = 'frontend-capabilities:register';
 export type { ICapability } from './tokens';
 
 /** A kernel connection, as the announcer uses it. */
@@ -119,6 +126,35 @@ const plugin: JupyterFrontEndPlugin<IFrontendCapabilities> = {
     // The plugin announces itself, so that a kernel can tell it is there
     // even when no other extension registers.
     registry.register(COMM_TARGET, { protocols: [PROTOCOL_VERSION] });
+
+    // Extensions can't share the token without depending on this package:
+    // a command is found by its id.
+    app.commands.addCommand(REGISTER_COMMAND, {
+      label: 'Announce a capability to kernels',
+      describedBy: {
+        args: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            protocols: { type: 'array', items: { type: 'integer' } }
+          },
+          required: ['name', 'protocols']
+        }
+      },
+      execute: args => {
+        const { name, protocols } = args as {
+          name: string;
+          protocols: number[];
+        };
+        if (
+          !Array.isArray(protocols) ||
+          !protocols.every(version => Number.isInteger(version))
+        ) {
+          throw new Error(`${REGISTER_COMMAND}: protocols must be integers.`);
+        }
+        return registry.register(name, { protocols });
+      }
+    });
 
     registry.changed.connect(() => {
       for (const announcer of announcers) {

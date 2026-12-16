@@ -40,6 +40,23 @@ const plugin: JupyterFrontEndPlugin<void> = {
 Make the token optional: the extension keeps working without the plugin, and
 kernels just don't know about it.
 
+The token needs this package as a shared dependency. Without it, register
+through the command `frontend-capabilities:register`, once the application is
+restored, when the plugin is there:
+
+```ts
+void app.restored.then(() => {
+  if (app.commands.hasCommand('frontend-capabilities:register')) {
+    void app.commands.execute('frontend-capabilities:register', {
+      name: 'my-extension.target',
+      protocols: [1]
+    });
+  }
+});
+```
+
+The command returns the registration: disposing it withdraws the capability.
+
 ## Requirements
 
 - JupyterLab >= 4.0.0
