@@ -1,0 +1,16 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: v4.7.0
+_src_path: https://github.com/jupyterlab/extension-template.git
+advanced: false
+author_email: ''
+author_name: Romain François
+has_ai_rules: false
+has_binder: false
+has_settings: false
+kind: frontend
+labextension_name: '@r-jupyter/jupyterlab-frontend-capabilities'
+project_short_description: JupyterLab plugin through which extensions tell the kernel what the frontend supports
+python_name: jupyterlab_frontend_capabilities
+repository: https://github.com/r-jupyter/jupyterlab-frontend-capabilities
+test: true
+

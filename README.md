@@ -1,8 +1,56 @@
 # jupyterlab-frontend-capabilities
 
-A JupyterLab plugin through which extensions tell the kernel what the
-frontend supports, so that code in the kernel knows whether a frontend will
-show what it sends, and can send a frontend that connects later the state it
-missed. It knows nothing of the kernel's language.
+[![Github Actions Status](https://github.com/r-jupyter/jupyterlab-frontend-capabilities/workflows/Build/badge.svg)](https://github.com/r-jupyter/jupyterlab-frontend-capabilities/actions/workflows/build.yml)
 
-Work in progress: see [r-jupyter/hera#25](https://github.com/r-jupyter/hera/issues/25).
+A JupyterLab plugin through which extensions tell the kernel what the
+frontend supports. Code in the kernel can then tell whether a frontend will
+show what it sends, and send a frontend that connects later the state it
+missed: the status items already shown, say.
+
+It speaks the comm protocol of [PROTOCOL.md](PROTOCOL.md), which knows
+nothing of the kernel's language. The xeus-r kernel speaks it from 1.0.0
+([jupyter-xeus/xeus-r#352](https://github.com/jupyter-xeus/xeus-r/pull/352)),
+and [hera](https://github.com/r-jupyter/hera) reads it for R packages:
+
+```r
+hera::frontend_has("r-jupyter.statusbar", protocol = 1)
+hera::frontend_on_announce(function(capabilities, connection) {
+  # send what a frontend that just connected missed
+})
+```
+
+## For extensions
+
+Register the protocols your extension implements, under the name of its comm
+target or MIME type:
+
+```ts
+import { IFrontendCapabilities } from '@r-jupyter/jupyterlab-frontend-capabilities';
+
+const plugin: JupyterFrontEndPlugin<void> = {
+  id: 'my-extension:plugin',
+  autoStart: true,
+  optional: [IFrontendCapabilities],
+  activate: (app, capabilities: IFrontendCapabilities | null) => {
+    capabilities?.register('my-extension.target', { protocols: [1] });
+  }
+};
+```
+
+Make the token optional: the extension keeps working without the plugin, and
+kernels just don't know about it.
+
+## Requirements
+
+- JupyterLab >= 4.0.0
+
+## Install
+
+```bash
+pip install jupyterlab_frontend_capabilities
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), and [AGENTS.md](AGENTS.md) for how
+the code is organised.
