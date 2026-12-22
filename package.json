@@ -58,6 +58,7 @@
         "@jupyterlab/console": "^4.0.0",
         "@jupyterlab/notebook": "^4.0.0",
         "@jupyterlab/services": "^7.0.0",
+        "@jupyterlab/settingregistry": "^4.0.0",
         "@lumino/coreutils": "^2.0.0",
         "@lumino/disposable": "^2.0.0",
         "@lumino/signaling": "^2.0.0"
@@ -66,6 +67,7 @@
         "@eslint/js": "^9.0.0",
         "@jupyter/builder": "^1.2.0",
         "@jupyter/eslint-plugin": "^1.4.0",
+        "@jupyterlab/statedb": "^4.0.0",
         "@jupyterlab/testutils": "^4.0.0",
         "@types/jest": "^29.2.0",
         "@types/json-schema": "^7.0.11",

@@ -5,6 +5,7 @@ import { CapabilityRegistry } from '../registry';
 /** A kernel that records the comms opened to it. */
 class FakeKernel implements IAnnounceKernel {
   status = 'idle';
+  connectionStatus = 'connecting';
   comms: FakeComm[] = [];
 
   createComm(target: string): IAnnounceComm {
@@ -46,6 +47,43 @@ describe('KernelAnnouncer', () => {
   beforeEach(() => {
     registry = new CapabilityRegistry();
     registry.register('r-jupyter.statusbar', { protocols: [1] });
+  });
+
+  it('announces as soon as the kernel is connected, before it is idle', () => {
+    const kernel = new FakeKernel();
+    kernel.status = 'unknown';
+    const announcer = new KernelAnnouncer(kernel, capabilities);
+    expect(kernel.comms).toHaveLength(0);
+    announcer.onConnectionStatus('connected');
+    announcer.onStatus('idle');
+    expect(kernel.comms).toHaveLength(1);
+
+    // JupyterLab connects again after a restart.
+    kernel.comms[0].isDisposed = true;
+    announcer.onStatus('restarting');
+    announcer.onConnectionStatus('connecting');
+    expect(kernel.comms).toHaveLength(1);
+    announcer.onConnectionStatus('connected');
+    announcer.onStatus('idle');
+    expect(kernel.comms).toHaveLength(2);
+  });
+
+  it('keeps its announcement when only the connection was lost', () => {
+    const kernel = new FakeKernel();
+    kernel.connectionStatus = 'connected';
+    const announcer = new KernelAnnouncer(kernel, capabilities);
+    announcer.onStatus('unknown');
+    announcer.onConnectionStatus('connecting');
+    announcer.onConnectionStatus('connected');
+    expect(kernel.comms).toHaveLength(1);
+  });
+
+  it('does not ask a kernel that refused when it connects again', () => {
+    const kernel = new FakeKernel();
+    const announcer = new KernelAnnouncer(kernel, capabilities);
+    kernel.refuse();
+    announcer.onConnectionStatus('connected');
+    expect(kernel.comms).toHaveLength(1);
   });
 
   it('announces once the kernel is idle', () => {

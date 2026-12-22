@@ -3,14 +3,17 @@ import type {
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
 import type { ISessionContext } from '@jupyterlab/apputils';
+import { Notification } from '@jupyterlab/apputils';
 import { IConsoleTracker } from '@jupyterlab/console';
 import { INotebookTracker } from '@jupyterlab/notebook';
 import type { Kernel } from '@jupyterlab/services';
+import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import type { JSONObject } from '@lumino/coreutils';
 
 import type { IAnnounceComm, IAnnounceKernel } from './announcer';
 import { COMM_TARGET, KernelAnnouncer, PROTOCOL_VERSION } from './announcer';
 import { CapabilityRegistry } from './registry';
+import { SETTINGS_TARGET, SharedSettings } from './settings';
 import { IFrontendCapabilities } from './tokens';
 
 export { IFrontendCapabilities } from './tokens';
@@ -28,6 +31,9 @@ function announceKernel(kernel: Kernel.IKernelConnection): IAnnounceKernel {
   return {
     get status() {
       return kernel.status;
+    },
+    get connectionStatus() {
+      return kernel.connectionStatus;
     },
     createComm: (target: string): IAnnounceComm => {
       const comm = kernel.createComm(target);
@@ -67,9 +73,16 @@ function watch(
   const onStatus = (_: Kernel.IKernelConnection, status: Kernel.Status) => {
     announcer?.onStatus(status);
   };
+  const onConnectionStatus = (
+    _: Kernel.IKernelConnection,
+    status: Kernel.ConnectionStatus
+  ) => {
+    announcer?.onConnectionStatus(status);
+  };
 
   const release = () => {
     kernel?.statusChanged.disconnect(onStatus);
+    kernel?.connectionStatusChanged.disconnect(onConnectionStatus);
     if (announcer !== null) {
       announcer.withdraw();
       announcers.delete(announcer);
@@ -94,6 +107,7 @@ function watch(
     );
     announcers.add(announcer);
     next.statusChanged.connect(onStatus);
+    next.connectionStatusChanged.connect(onConnectionStatus);
     next.disposed.connect(() => {
       if (kernel === next) {
         release();
@@ -142,17 +156,17 @@ const plugin: JupyterFrontEndPlugin<IFrontendCapabilities> = {
         }
       },
       execute: args => {
-        const { name, protocols } = args as {
+        const { name, protocols, ...fields } = args as {
           name: string;
           protocols: number[];
-        };
+        } & JSONObject;
         if (
           !Array.isArray(protocols) ||
           !protocols.every(version => Number.isInteger(version))
         ) {
           throw new Error(`${REGISTER_COMMAND}: protocols must be integers.`);
         }
-        return registry.register(name, { protocols });
+        return registry.register(name, { ...fields, protocols });
       }
     });
 
@@ -187,4 +201,83 @@ const plugin: JupyterFrontEndPlugin<IFrontendCapabilities> = {
   }
 };
 
-export default plugin;
+/**
+ * Registers the comm target of the settings requests on each kernel a session
+ * connects to. JupyterLab keeps the targets of a connection across restarts.
+ */
+function serveSettings(
+  sessionContext: ISessionContext,
+  settings: SharedSettings,
+  served: WeakSet<Kernel.IKernelConnection>
+): void {
+  const connect = () => {
+    const kernel = sessionContext.session?.kernel;
+    // In a page, one connection per kernel handles comms.
+    if (!kernel || !kernel.handleComms || served.has(kernel)) {
+      return;
+    }
+    served.add(kernel);
+    kernel.registerCommTarget(SETTINGS_TARGET, (comm, msg) => {
+      // Not awaited: the kernel's other messages don't wait for the server
+      // to save a setting.
+      void settings.request(msg.content.data).then(reply => {
+        if (reply.status === 'error') {
+          const message =
+            'message' in reply
+              ? reply.message
+              : 'The request is in a version this frontend does not speak.';
+          // The kernel hears of it after the cell that asked has ended, when
+          // it has no output to say it in.
+          Notification.error(
+            `A kernel could not change a setting. ${message}`,
+            // Shown until it is dismissed, not only kept in the list.
+            { autoClose: false }
+          );
+        }
+        if (!comm.isDisposed) {
+          comm.close(reply as unknown as JSONObject);
+        }
+      });
+    });
+  };
+  sessionContext.kernelChanged.connect(connect);
+  sessionContext.disposed.connect(() => {
+    sessionContext.kernelChanged.disconnect(connect);
+  });
+  connect();
+}
+
+/**
+ * Apart from the announcements, so that it can be disabled without them.
+ */
+const settingsPlugin: JupyterFrontEndPlugin<void> = {
+  id: '@r-jupyter/jupyterlab-frontend-capabilities:settings',
+  description:
+    'Shares with kernels the settings of the extensions that say so in their schema',
+  autoStart: true,
+  requires: [IFrontendCapabilities, ISettingRegistry],
+  optional: [INotebookTracker, IConsoleTracker],
+  activate: (
+    app: JupyterFrontEnd,
+    capabilities: IFrontendCapabilities,
+    registry: ISettingRegistry,
+    notebooks: INotebookTracker | null,
+    consoles: IConsoleTracker | null
+  ): void => {
+    const settings = new SharedSettings(registry, capabilities);
+
+    void settings.start();
+
+    const served = new WeakSet<Kernel.IKernelConnection>();
+    for (const tracker of [notebooks, consoles]) {
+      tracker?.forEach(panel =>
+        serveSettings(panel.sessionContext, settings, served)
+      );
+      tracker?.widgetAdded.connect((_, panel) =>
+        serveSettings(panel.sessionContext, settings, served)
+      );
+    }
+  }
+};
+
+export default [plugin, settingsPlugin];

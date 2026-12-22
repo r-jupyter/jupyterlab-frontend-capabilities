@@ -16,9 +16,11 @@ packages. Created from the JupyterLab extension template
 - `src/tokens.ts`: the token other extensions use, `IFrontendCapabilities`.
 - `src/registry.ts`: what is registered, by name.
 - `src/announcer.ts`: the announcement to one kernel connection: opened when
-  the kernel is idle, again after a restart, updated, withdrawn.
-- `src/index.ts`: the plugin; follows the kernels of notebooks and consoles,
-  and withdraws when the page goes away.
+  the kernel is connected, again after a restart, updated, withdrawn.
+- `src/settings.ts`: the settings of extensions, announced to kernels, and
+  changed when kernels ask.
+- `src/index.ts`: the two plugins, announcements and settings; follows the
+  kernels of notebooks and consoles, and withdraws when the page goes away.
 
 ## Build and check
 
@@ -35,6 +37,11 @@ with the Python kernel, or with xeus-r's with `CAPABILITIES_KERNEL=xr` (see
 - The plugin knows nothing of R: no check of the kernel's language. A kernel
   without the target refuses the comm, and the plugin doesn't ask it again
   until it restarts.
-- No UI. The plugin announces; what kernels do with it is theirs.
+- Settings are shared only by the extensions whose schema says so
+  (`r-jupyter.settings`), to read and to change alike. The setting registry
+  keeps and validates them: the plugin has no settings of its own, and knows
+  none of those it shares.
+- No UI, but for the notification that says why a setting couldn't change. The
+  plugin announces; what kernels do with it is theirs.
 - Other extensions depend on it through the optional token only, and keep
   working without it.
