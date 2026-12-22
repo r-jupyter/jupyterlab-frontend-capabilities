@@ -19,6 +19,7 @@ export interface IAnnounceComm {
 /** What the announcer needs of a kernel connection. */
 export interface IAnnounceKernel {
   readonly status: string;
+  readonly connectionStatus: string;
   createComm(target: string): IAnnounceComm;
 }
 
@@ -28,8 +29,11 @@ const ENDED = ['restarting', 'autorestarting', 'dead'];
 /**
  * Announces capabilities to one kernel connection, over one comm.
  *
- * The comm is opened once the kernel is idle, after it starts and after
- * each restart. A kernel that closes it, because it has no such target (as
+ * The comm is opened as soon as the kernel is connected, after it starts and
+ * after each restart: JupyterLab sends messages in order, so the kernel has the
+ * announcement before the cells of a notebook that is restarted and run at
+ * once. When the kernel restarts by itself the connection stays, and the comm
+ * is opened once the kernel is idle. A kernel that closes it, because it has no such target (as
  * ipykernel) or doesn't speak the version, isn't asked again until it
  * restarts: there is no loop of refusals.
  *
@@ -43,6 +47,7 @@ export class KernelAnnouncer {
     private readonly _capabilities: () => Record<string, ICapability>
   ) {
     this.onStatus(_kernel.status);
+    this.onConnectionStatus(_kernel.connectionStatus);
   }
 
   /** Whether the announcement is open on the kernel. */
@@ -60,8 +65,15 @@ export class KernelAnnouncer {
     if (ENDED.includes(status)) {
       this._comm = null;
       this._refused = false;
-    } else if (status === 'idle' && !this.announced && !this._refused) {
-      this._open();
+    } else if (status === 'idle') {
+      this._announce();
+    }
+  }
+
+  /** Follows the status of the connection to the kernel. */
+  onConnectionStatus(status: string): void {
+    if (status === 'connected' && this._kernel.status !== 'dead') {
+      this._announce();
     }
   }
 
@@ -82,6 +94,12 @@ export class KernelAnnouncer {
     if (comm !== null && !comm.isDisposed) {
       comm.onClose = undefined;
       comm.close();
+    }
+  }
+
+  private _announce(): void {
+    if (!this.announced && !this._refused) {
+      this._open();
     }
   }
 

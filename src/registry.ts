@@ -1,3 +1,4 @@
+import { JSONExt } from '@lumino/coreutils';
 import { DisposableDelegate } from '@lumino/disposable';
 import type { IDisposable } from '@lumino/disposable';
 import { Signal } from '@lumino/signaling';
@@ -11,7 +12,7 @@ export class CapabilityRegistry implements IFrontendCapabilities {
     if (typeof name !== 'string' || name === '') {
       throw new Error('A capability needs a name.');
     }
-    const entry = { protocols: [...capability.protocols] };
+    const entry = JSONExt.deepCopy(capability);
     this._entries.set(name, entry);
     this._changed.emit();
     return new DisposableDelegate(() => {
@@ -26,7 +27,7 @@ export class CapabilityRegistry implements IFrontendCapabilities {
   get capabilities(): Record<string, ICapability> {
     const result: Record<string, ICapability> = {};
     for (const [name, entry] of this._entries) {
-      result[name] = { protocols: [...entry.protocols] };
+      result[name] = JSONExt.deepCopy(entry);
     }
     return result;
   }

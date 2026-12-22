@@ -1,10 +1,13 @@
 import { Token } from '@lumino/coreutils';
+import type { PartialJSONValue } from '@lumino/coreutils';
 import type { IDisposable } from '@lumino/disposable';
 
 /** What an extension announces for a capability. */
 export interface ICapability {
   /** The versions of the capability's protocol the extension speaks. */
   protocols: number[];
+  /** Whatever else the capability's protocol announces, as JSON. */
+  [field: string]: PartialJSONValue | undefined;
 }
 
 /**

@@ -57,6 +57,25 @@ void app.restored.then(() => {
 
 The command returns the registration: disposing it withdraws the capability.
 
+## Settings
+
+Extensions can share their settings with kernels, so that a choice made in the
+Settings Editor applies to the code of notebooks. Say so at the top of the
+extension's schema, in `schema/plugin.json`:
+
+```json
+"r-jupyter.settings": true
+```
+
+Kernels then have its effective settings, and hear when they change. They can
+also change them, when code asks to: the schema decides what is accepted. The
+settings of other extensions are never shared. In R, see
+[`settings_get()` and `settings_bind()`](https://r-jupyter.github.io/jupyter/) of
+the jupyter package.
+
+It is a plugin of its own, `@r-jupyter/jupyterlab-frontend-capabilities:settings`,
+which `jupyter labextension disable` turns off.
+
 ## Requirements
 
 - JupyterLab >= 4.0.0
