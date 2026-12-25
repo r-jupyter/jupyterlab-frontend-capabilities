@@ -70,7 +70,7 @@ extension's schema, in `schema/plugin.json`:
 Kernels then have its effective settings, and hear when they change. They can
 also change them, when code asks to: the schema decides what is accepted. The
 settings of other extensions are never shared. In R, see
-[`settings_get()` and `settings_bind()`](https://r-jupyter.github.io/jupyter/) of
+[`settings_get()` and `settings_bind()`](https://paon.science/jupyter/) of
 the jupyter package.
 
 It is a plugin of its own, `@r-jupyter/jupyterlab-frontend-capabilities:settings`,
