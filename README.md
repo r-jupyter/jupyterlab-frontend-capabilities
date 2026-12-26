@@ -2,6 +2,17 @@
 
 [![Github Actions Status](https://github.com/r-jupyter/jupyterlab-frontend-capabilities/workflows/Build/badge.svg)](https://github.com/r-jupyter/jupyterlab-frontend-capabilities/actions/workflows/build.yml)
 
+> [!IMPORTANT]
+> This repository is archived. r-jupyter's JupyterLab extensions now tell
+> kernels what they support themselves, and don't need this one.
+>
+> - The protocol, and how an extension announces what it speaks:
+>   [hera's PROTOCOL.md](https://github.com/r-jupyter/hera/blob/main/PROTOCOL.md).
+> - The settings shared with kernels:
+>   [jupyter's PROTOCOL.md](https://github.com/r-jupyter/jupyter/blob/main/PROTOCOL.md),
+>   implemented by
+>   [jupyterlab-r-progress](https://github.com/r-jupyter/jupyterlab-r-progress).
+
 A JupyterLab plugin through which extensions tell the kernel what the
 frontend supports. Code in the kernel can then tell whether a frontend will
 show what it sends, and send a frontend that connects later the state it
